@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDateWithWeekday, relativeDay } from "@/lib/format";
 import RehearsalAttendance from "@/components/RehearsalAttendance";
+import DeleteButton from "@/components/DeleteButton";
 
 const REHEARSAL_ID = "00000000-0000-0000-0000-000000000001";
 
@@ -81,6 +82,29 @@ export default function NextRehearsalCard({ userId }) {
       updated_at: new Date().toISOString(),
     });
     setSaving(false);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    setEditing(false);
+    loadAll();
+  }
+
+  // Leert die Probe, statt die Zeile zu löschen: Der Datenbank-Trigger räumt
+  // dabei die Zusagen zum alten Datum auf, und es geht keine "Neue Probe"-
+  // Benachrichtigung raus (die greift erst, wenn wieder ein Datum gesetzt wird).
+  async function handleClear() {
+    setError("");
+    const { error } = await supabase
+      .from("next_rehearsal")
+      .update({
+        rehearsal_date: null,
+        rehearsal_time: null,
+        songs: [],
+        reminder_sent_for: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", REHEARSAL_ID);
     if (error) {
       setError(error.message);
       return;
@@ -174,6 +198,16 @@ export default function NextRehearsalCard({ userId }) {
               Abbrechen
             </button>
           </div>
+
+          {rehearsal?.rehearsal_date && (
+            <div className="flex justify-end border-t border-white/10 pt-4">
+              <DeleteButton
+                label="Probe löschen"
+                confirmLabel="Probe wirklich löschen?"
+                onDelete={handleClear}
+              />
+            </div>
+          )}
         </form>
       ) : rehearsal?.rehearsal_date ? (
         <>
